@@ -6,68 +6,69 @@
 **Live Deployment Link:** https://bondcalc-vzdf.onrender.com
 **Target Commit Hash:** `<fill in after final push>`
 
-## 1. Problem definition
+## 1. Problem Definition
 
-From a term sheet, settlement date and one market input, return clean and dirty price, accrued interest, yield and risk the same way every time. It respects real conventions, scales to whole books and rejects bad input with a reason. I read "price elasticity" two ways and built both: elasticity of price to yield, and of investor demand to offer price.
+Given a bond term sheet, settlement date, and one market input, return clean/dirty price, accrued interest, yield, Z-spread, cash flows, and risk deterministically. It respects real market conventions, scales to large CSV books while isolating invalid rows, and covers two views of price elasticity: price sensitivity to yield, and investor demand elasticity to offer price.
 
-## 2. Solution approach
+## 2. Solution Approach with Use Case
 
-1. Pick a preset or type a term sheet. The figures update as you type.
-2. Enter a yield, clean price or Z-spread. The other two follow.
-3. See each payment, its present value and the settlement amount.
-4. Upload a CSV book. Bad rows return reasons while the rest still price.
-5. Enter past offers to get the demand elasticity and the yield that places a target amount.
+1. Pick a preset or enter a term sheet; results update live as you type.
+2. Enter yield, clean price, or Z-spread; the other two solve automatically.
+3. Inspect each payment, its present value, and settlement amount.
+4. Upload a CSV book; bad rows return field reasons while valid rows still price.
+5. Enter past offer tranches in Demand to compute elasticity and the yield clearing a target amount.
 
 Trade-offs:
-- **Standard library and NumPy only:** reproducible builds, at the cost of a hand-written HTTP server.
-- **Compile once, reprice many:** schedules are cached, so market moves rerun only vectorised maths.
-- **float64, not Decimal:** deterministic and far faster. Rounding happens only at display.
+- **Stdlib + NumPy only:** Deterministic, minimal builds without external web dependencies.
+- **Compile once, reprice many:** Schedules are cached, so market moves rerun only vectorised math.
+- **`float64` over `Decimal`:** Enables fast NumPy vectorisation; rounding happens only on display.
 
-## 3. User interface
+## 3. User Interface Design
 
-A dense single page, no build step. Yield, clean price and Z-spread sit side by side: type in one and the others are solved; arrow keys nudge by 1 bp. A cash-flow chart shows each payment's present value, with accrued and ex-coupon periods marked. Errors appear under the offending field.
+A single-page UI (`bondcalc`) with zero build step. Yield, clean price, and Z-spread sit side by side with 1 bp arrow-key nudging. An interactive SVG chart displays each cash flow's present value, marking accrued and ex-coupon periods, with inline validation errors.
 
-## 4. System architecture and technical approach
+## 4. System Architecture & Technical Approach
 
-`Bond → build_schedule (cached) → settle (cached) → scalar or vectorised pricing`.
+Pipeline: `Bond -> build_schedule (cached) -> settle (cached) -> scalar / batch / curve`.
 
-- **Yield:** ICMA street convention, dirty = Σ CFₖ(1+y/f)^(−tₖ), with tₖ in coupon periods and stubs measured against notional regular periods.
-- **Solver:** Newton's method inside a shrinking bracket, falling back to bisection. Price is strictly decreasing and convex in yield, so the root is unique and convergence is guaranteed.
-- **Curves:** par yields are bootstrapped on the coupon grid. Z-spread is solved the same way as yield.
-- **Batch:** bonds are sorted by cash-flow count and chunked, using the same algorithm as the scalar path.
-- **Demand:** log-log OLS with a 95% interval.
+- **Pricing & Yield:** ICMA street convention (`dirty = sum CF_k * (1 + y/f)^(-t_k)`), rolling dates backward from maturity to avoid EOM drift, with stubs measured against notional periods.
+- **Solver:** Bracketed Newton's method with bisection fallback. Monotonicity and convexity guarantee a unique root.
+- **Curves:** Bootstraps par yields on the coupon grid; solves Z-spread with the same bracketed solver.
+- **Batch:** Groups settled bonds by cash-flow length into padded NumPy chunks using the exact scalar math.
+- **Demand:** Log-log OLS (`ln Q = a + e * ln P`) with a 95% confidence interval.
 
-## 5. Invariants, concurrency and edge conditions
+## 5. Invariants, Concurrency & Edge Conditions
 
-Covered by 239 tests; `make run` re-checks every priced row.
-- Matches Excel's PRICE and YIELD examples and the ISDA Act/Act examples.
-- A bond prices at par at its coupon yield on a coupon date, for all 7 day counts and 4 frequencies. Results match the annuity closed form.
-- Yield → price → yield round-trips within 1e-11. Price is decreasing and convex in yield. Dirty = clean + accrued. Risk numbers match finite differences.
-- No jump in dirty price across a coupon date. Trading ex-coupon removes exactly the discounted coupon.
-- Batch and scalar agree within 1e-10. Output is bit-identical across processes and hash seeds.
-- Edge cases: negative yields, a 100-year monthly bond, settlement a day before maturity, leap days, stubs, holidays, impossible dates and prices, each bad row isolated.
+Covered by 239 `pytest` cases plus `selfcheck.py` post-run checks on every `make run` row:
+- Matches Excel `PRICE`/`YIELD` and ISDA Act/Act examples.
+- Prices at par when yield equals coupon on coupon dates across all 7 day counts and 4 frequencies, matching closed-form annuities.
+- Yield round-trips within `3.5e-11`; `dirty = clean + accrued`; convexity and finite-difference risk parity hold.
+- No dirty-price jump across coupon dates; ex-coupon trades deduct the exact discounted coupon.
+- Scalar and batch agree within `1e-10`; output is bit-identical across hash seeds.
+- Edge cases: negative yields, 100-year monthly bonds, T-1 settlement, leap days, stubs, holidays, and isolated bad CSV rows.
 
-## 6. Empirical benchmarks
+## 6. Empirical Benchmarks & Performance Metrics
 
-Python 3.13.18 and NumPy 2.5.3 on 2 vCPU (Linux x86_64), with 100,000 seeded bonds across all conventions and 3.76M cash flows (`make bench`).
+Measured via `python -m bondengine bench --bonds 100000` (Python 3.12.6, NumPy 2.1.2, 16-CPU Windows 11, 100,000 seeded bonds, seed 7, 3,756,627 cash flows, mean 37.6):
 
 | Stage | Result |
 |---|---|
-| Cold compile | 6.5 s (15,300 bonds/s); 15.1 s with GC on |
-| Vectorised price from yield | 237,000 bonds/s |
-| Vectorised yield from price | 169,000 bonds/s, 3.7 iterations on average |
-| Scalar price / yield, p50 | 4.8 / 18.6 µs |
-| HTTP `/api/price`, p50 / p99 | 0.82 / 1.47 ms |
+| Cold compile (GC on / paused) | 13.47 s / 10.95 s (9,136 bonds/s) |
+| Vectorised price from yield | 119,422 bonds/s |
+| Vectorised yield from price | 62,012 bonds/s (mean 3.74, max 9 iters) |
 | Worst yield round-trip error | 3.5e-11 |
+| Scalar price / yield p50 (p99) | 7.9 / 32.5 µs (172.8 / 986.9 µs) |
+| Cold CSV end-to-end (20k rows) | 3.26 s (6,134 rows/s) |
+| HTTP `/api/price` p50 / p99 (500 reqs) | 2.15 / 3.31 ms |
 
-## 7. Trade-off analysis and scalability limits
+## 7. Trade-Off Analysis & Scalability Limits
 
-- **At 10× (1M bonds):** cold compile becomes about 65 s of single-threaded Python, and padded arrays reach about 0.6 GB. Fix: a sharded process pool for compile, persisted compiled arrays, and streamed chunks.
-- `ThreadingHTTPServer` is limited by the GIL. In production, run one worker per core; the engine is pure, so it scales horizontally.
-- Not covered: floating-rate, callable and amortising bonds, and built-in holiday calendars (holidays are passed in as data).
+- **At 10x (1M bonds):** Single-threaded schedule compilation takes ~110 s and padded arrays use ~0.6 GB RAM. Remediation: multiprocess compile sharding, persisted compiled arrays, and streamed CSV chunks.
+- **HTTP Concurrency:** `ThreadingHTTPServer` is GIL-bound; scale horizontally with multi-worker processes behind a reverse proxy.
+- **Scope:** Covers fixed and zero-coupon bonds; floating, callable, amortising structures and bundled holiday calendars are excluded.
 
-## 8. AI assistance audit log
+## 8. AI Assistance Audit Log
 
-Claude (Anthropic) drafted code, tests and documentation; I reviewed and verified all of it.
-- **Flawed logic:** the first solver stopped at an absolute price error below 1e-12. A property test (a 30-year bond at a 150% yield) found it returning 115%, because the whole price was only about 1e-10. I fixed both solvers with a relative tolerance and a step-size stop.
-- **Wrong assumption:** the AI quoted Excel's YIELD example result as 0.065000069. The price's 5-decimal rounding bounds the error near 1e-8, so that value was impossible. Excel's documentation shows 6.5%.
+Used Claude (Anthropic) for initial drafting and Gemini/Antigravity for deployment/verification; I reviewed and tested all code.
+- **Solver tolerance bug:** Early AI code used an absolute price tolerance (`1e-12`). A property test (30-year bond at 150% yield, price ~`1e-10`) stopped early at 115%. Fixed both solvers with relative price tolerance and step-size stopping.
+- **Reference & benchmark audit:** Caught an impossible AI-quoted Excel `YIELD` value (`0.065000069`, violating 5-decimal price rounding bounds near `1e-8`; doc value is `6.5%`) and replaced stale benchmark metadata with a verified run.
