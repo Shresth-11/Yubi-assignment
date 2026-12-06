@@ -1,0 +1,33 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12.8"
+      - run: pip install --no-deps -r requirements-dev.txt
+      - run: python -m pytest -q
+      - run: PYTHONPATH=src python -m bondengine run --input data/sample_bonds.csv --output out/results.csv
+
+  docker:
+    runs-on: ubuntu-24.04
+    needs: test
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t bondcalc .
+      - name: smoke test the served container
+        run: |
+          docker run -d --name app -p 8000:8000 bondcalc
+          for i in $(seq 1 20); do curl -fs localhost:8000/api/health && break; sleep 1; done
+          curl -fs -X POST localhost:8000/api/price -H 'Content-Type: application/json' \
+            -d '{"bond":{"coupon_pct":7.18,"issue_date":"2023-07-24","maturity_date":"2033-07-24"},"settlement_date":"2026-12-04","quote":{"type":"yield","value":6.58}}' \
+            | python3 -c "import json,sys; r=json.load(sys.stdin); assert r['clean_price']>100, r; print('clean', r['clean_price'])"
+          docker stop app

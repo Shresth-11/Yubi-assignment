@@ -1,0 +1,192 @@
+/* bondcalc. Dense on purpose: it's a calculator, not a landing page.
+   Colours borrowed from a bank passbook: blue-black ink, pen blue for what
+   you typed, red for anything negative. */
+
+@font-face { font-family: "Fira Sans"; font-weight: 400; font-display: swap; src: url(fonts/fira-sans-400.woff) format("woff"); }
+@font-face { font-family: "Fira Sans"; font-weight: 500; font-display: swap; src: url(fonts/fira-sans-500.woff) format("woff"); }
+@font-face { font-family: "Fira Sans"; font-weight: 600; font-display: swap; src: url(fonts/fira-sans-600.woff) format("woff"); }
+
+:root {
+  --ink: #1c2541;
+  --ink-2: #5b6377;
+  --ink-3: #8a91a3;
+  --line: #dadde4;
+  --line-2: #eceef2;
+  --fill: #f4f5f8;
+  --pen: #1f4fbf;
+  --pen-2: #c8d4f0;
+  --red: #b3261e;
+}
+
+* { box-sizing: border-box; }
+html { font-size: 14px; }
+body {
+  margin: 0;
+  color: var(--ink);
+  background: #fff;
+  font: 400 1rem/1.4 "Fira Sans", system-ui, sans-serif;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+a { color: var(--pen); }
+:focus-visible { outline: 2px solid var(--pen); outline-offset: 1px; }
+[hidden] { display: none !important; }
+
+/* ------------------------------------------------------------ top bar */
+
+.top { display: flex; align-items: center; gap: 1.5rem; height: 2.6rem; padding: 0 1rem; border-bottom: 1px solid var(--line); }
+.mark { font-weight: 600; letter-spacing: -0.01em; }
+.tabs { display: flex; height: 100%; }
+.tabs button {
+  border: 0; background: none; font: inherit; color: var(--ink-2); cursor: pointer;
+  padding: 0 0.8rem; border-bottom: 2px solid transparent; margin-bottom: -1px;
+}
+.tabs button:hover { color: var(--ink); }
+.tabs button[aria-selected="true"] { color: var(--ink); font-weight: 500; border-bottom-color: var(--ink); }
+.meta { margin-left: auto; color: var(--ink-3); font-size: 0.86rem; }
+.meta.bad { color: var(--red); }
+
+/* ------------------------------------------------------------ inputs */
+
+input, select, textarea {
+  font: inherit; color: var(--ink); background: #fff;
+  border: 1px solid var(--line); border-radius: 2px; padding: 0.28rem 0.4rem; min-width: 0;
+}
+input:focus, select:focus, textarea:focus { outline: none; border-color: var(--pen); }
+::placeholder { color: var(--ink-3); opacity: 1; }
+input[type="date"] { padding: 0.2rem 0.3rem; }
+input[type="checkbox"] { accent-color: var(--ink); margin: 0; }
+
+button.plain, label.plain { white-space: nowrap;
+  border: 0; background: none; padding: 0; font: inherit; color: var(--pen); cursor: pointer;
+}
+button.plain:hover, label.plain:hover { text-decoration: underline; }
+button.plain[aria-expanded="true"] { color: var(--ink); font-weight: 500; }
+button.go {
+  font: 500 1rem/1 "Fira Sans", sans-serif; color: #fff; background: var(--ink);
+  border: 0; border-radius: 2px; padding: 0.55rem 0.9rem; cursor: pointer;
+}
+button.go:disabled { opacity: 0.6; cursor: progress; }
+label.file { position: relative; }
+label.file input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+
+.inline { display: inline-flex; align-items: center; gap: 0.4rem; color: var(--ink-2); }
+
+.f { display: flex; flex-direction: column; gap: 0.15rem; min-width: 0; }
+.f > span { font-size: 0.86rem; color: var(--ink-2); }
+.f.check { flex-direction: row; align-items: center; gap: 0.4rem; padding-top: 1.2rem; }
+.f.check span { color: var(--ink); font-size: 1rem; }
+.f.wide { grid-column: span 3; }
+.err { color: var(--red); font-size: 0.86rem; }
+.err:empty { display: none; }
+.f.bad input, .f.bad select { border-color: var(--red); }
+
+/* ------------------------------------------------------------ ticket */
+
+.ticket { padding: 0.75rem 1rem 0.9rem; border-bottom: 1px solid var(--line); background: var(--fill); }
+.ticket-head { display: flex; gap: 1.25rem; align-items: center; margin-bottom: 0.6rem; }
+.grid { display: grid; grid-template-columns: 5.5rem 8rem 8.6rem 8.6rem 10.5rem 8.6rem 9rem; gap: 0.5rem 0.6rem; align-items: start; }
+.grid.more { grid-template-columns: 10rem 9.5rem 6rem 6rem 8.6rem 7rem; margin-top: 0.6rem; padding-top: 0.6rem; border-top: 1px dashed var(--line); }
+
+.curve { margin-top: 0.6rem; padding-top: 0.6rem; border-top: 1px dashed var(--line); }
+.curve-head { display: flex; gap: 1.25rem; margin-bottom: 0.45rem; }
+.points { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.pt { display: inline-flex; align-items: center; border: 1px solid var(--line); background: #fff; border-radius: 2px; }
+.pt input { width: 3.6rem; border: 0; text-align: right; padding: 0.22rem 0.3rem; }
+.pt input:first-child { width: 3rem; color: var(--ink-2); border-right: 1px solid var(--line-2); }
+.pt button { border: 0; background: none; color: var(--ink-3); cursor: pointer; padding: 0 0.35rem; font: inherit; }
+.pt button:hover { color: var(--red); }
+.add-pt { border: 1px dashed var(--line); background: none; color: var(--pen); font: inherit; padding: 0.22rem 0.5rem; border-radius: 2px; cursor: pointer; }
+
+/* The three linked fields: type in one, the other two are solved. The one you
+   typed in is the driver and carries a pen-blue rule; solved ones go grey. */
+.quotes { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: flex-end; margin-top: 0.85rem; }
+.q { display: flex; flex-direction: column; gap: 0.15rem; }
+.q span { font-size: 0.86rem; color: var(--ink-2); }
+.q input {
+  width: 9.5rem; font-size: 1.43rem; font-weight: 500; text-align: right; padding: 0.25rem 0.5rem;
+  border-color: var(--line); background: var(--fill); color: var(--ink-2);
+}
+.q.driver input { background: #fff; color: var(--pen); border-color: var(--pen); box-shadow: inset 3px 0 0 var(--pen); }
+.q.off input { color: var(--ink-3); }
+.q input::placeholder { font-size: 0.95rem; font-weight: 400; color: var(--ink-3); }
+.quotes .err { flex-basis: 100%; }
+
+/* ------------------------------------------------------------ output */
+
+.out { padding: 0.9rem 1rem 1.5rem; max-width: 76rem; }
+.pad { padding: 0.9rem 1rem 1.5rem; max-width: 76rem; }
+.alert { color: var(--red); margin: 0 0 0.8rem; }
+
+.nums { display: grid; grid-template-columns: repeat(2, minmax(0, 20rem)); gap: 0 3rem; align-items: start; margin-bottom: 1rem; }
+dl { margin: 0; display: grid; grid-template-columns: 1fr auto; }
+dt, dd { margin: 0; padding: 0.24rem 0; border-bottom: 1px solid var(--line-2); }
+dt { color: var(--ink-2); }
+dd { text-align: right; font-weight: 500; padding-left: 1rem; white-space: nowrap; }
+dt[title] { cursor: help; text-decoration: underline dotted var(--ink-3); text-underline-offset: 3px; }
+dd.neg { color: var(--red); }
+dt.sum, dd.sum { border-bottom: 0; border-top: 1px solid var(--ink); color: var(--ink); font-weight: 600; }
+
+.flowchart { margin: 0 0 1rem; }
+.flowchart svg { display: block; width: 100%; height: auto; overflow: visible; }
+figcaption { font-size: 0.86rem; color: var(--ink-3); margin-top: 0.2rem; }
+
+.split { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 2rem; align-items: start; }
+.py svg { display: block; width: 100%; height: auto; }
+
+table.t { border-collapse: collapse; width: 100%; }
+.t th { text-align: right; font-weight: 500; color: var(--ink-2); font-size: 0.86rem; padding: 0.2rem 0 0.25rem 0.9rem; border-bottom: 1px solid var(--ink); white-space: nowrap; }
+.t td { text-align: right; padding: 0.2rem 0 0.2rem 0.9rem; border-bottom: 1px solid var(--line-2); white-space: nowrap; }
+.t th:first-child, .t td:first-child { text-align: left; padding-left: 0; }
+.t tr.bad td { color: var(--red); }
+.t td.msg { text-align: left; white-space: normal; }
+.t tbody tr:hover td { background: var(--fill); }
+#flows-more { margin-top: 0.4rem; }
+.scroll { overflow-x: auto; }
+
+/* ------------------------------------------------------------ book */
+
+.book-in { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1rem; }
+.book-in textarea { font-size: 0.86rem; line-height: 1.45; width: 100%; resize: vertical; }
+.book-side { display: flex; flex-direction: column; align-items: flex-start; gap: 0.6rem; }
+.cols { font: 0.86rem/1.5 "Fira Sans", sans-serif; color: var(--ink-2); background: var(--fill); padding: 0.5rem 0.7rem; margin: 0.6rem 0 0; white-space: pre-wrap; }
+.book-sum { margin: 1rem 0 0.6rem; }
+.book-sum b { font-weight: 600; }
+.red { color: var(--red); }
+h3.sub { font-size: 1rem; font-weight: 500; margin: 1.2rem 0 0.3rem; }
+
+/* ------------------------------------------------------------ demand */
+
+.demand { display: grid; grid-template-columns: 17rem minmax(0, 1fr); gap: 2.5rem; align-items: start; }
+.t.edit td { padding: 0.15rem 0 0.15rem 0.5rem; }
+.t.edit input { width: 6.5rem; text-align: right; }
+.t.edit button { border: 0; background: none; color: var(--ink-3); cursor: pointer; font: inherit; }
+.t.edit button:hover { color: var(--red); }
+#add-offer { margin: 0.4rem 0 1rem; }
+.target input { width: 8rem; text-align: right; }
+.note { color: var(--ink-3); font-size: 0.86rem; margin: 0.8rem 0 0; }
+.answer { font-size: 1.15rem; font-weight: 500; margin: 0 0 0.8rem; max-width: 40rem; }
+.kv { max-width: 22rem; margin-bottom: 1rem; }
+#demand-svg { display: block; width: 100%; max-width: 46rem; height: auto; }
+
+/* ------------------------------------------------------------ misc */
+
+.foot { padding: 0.8rem 1rem 1.2rem; color: var(--ink-3); font-size: 0.86rem; border-top: 1px solid var(--line-2); }
+.tip {
+  position: fixed; z-index: 10; pointer-events: none;
+  background: var(--ink); color: #fff; font-size: 0.86rem; line-height: 1.4;
+  padding: 0.35rem 0.5rem; border-radius: 2px; white-space: nowrap;
+}
+
+@media (max-width: 1100px) {
+  .grid, .grid.more { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .split { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 640px) {
+  .grid, .grid.more { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .f.wide { grid-column: span 2; }
+  .nums { grid-template-columns: 1fr; }
+  .q input { width: 7.4rem; font-size: 1.15rem; }
+  .book-in, .demand { grid-template-columns: 1fr; }
+  .top { gap: 0.6rem; }
+  .meta { display: none; }
+}

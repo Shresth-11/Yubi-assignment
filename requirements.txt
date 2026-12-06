@@ -1,0 +1,2 @@
+# Runtime. Exact pins, installed with --no-deps so nothing is resolved at build time.
+numpy==2.1.3

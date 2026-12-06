@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en-IN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>bondcalc</title>
+  <link rel="icon" href="data:,">
+  <link rel="preload" href="fonts/fira-sans-400.woff" as="font" type="font/woff" crossorigin>
+  <link rel="stylesheet" href="app.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <header class="top">
+    <span class="mark">bondcalc</span>
+    <nav class="tabs" role="tablist" aria-label="Views">
+      <button role="tab" id="t-bond" aria-controls="tab-bond" aria-selected="true">Price</button>
+      <button role="tab" id="t-book" aria-controls="tab-book" aria-selected="false" tabindex="-1">Book</button>
+      <button role="tab" id="t-demand" aria-controls="tab-demand" aria-selected="false" tabindex="-1">Demand</button>
+    </nav>
+    <span class="meta" id="status" role="status" aria-live="polite"></span>
+  </header>
+
+  <main>
+    <!-- ================================================================ price -->
+    <section id="tab-bond" role="tabpanel" aria-labelledby="t-bond">
+      <form id="ticket" class="ticket" novalidate autocomplete="off">
+        <div class="ticket-head">
+          <label class="inline">Load
+            <select id="preset">
+              <option value="gsec">7.18% G-Sec 2033 style</option>
+              <option value="ncd">8.75% NCD 2030, ex 15d</option>
+              <option value="zero">Zero 2029, annual</option>
+              <option value="ust">4.25% UST-style 2035</option>
+            </select>
+          </label>
+          <button type="button" class="plain" id="toggle-terms" aria-expanded="false" aria-controls="terms-more">More terms</button>
+          <button type="button" class="plain" id="toggle-curve" aria-expanded="false" aria-controls="curve-box">Curve</button>
+        </div>
+
+        <div class="grid">
+          <label class="f"><span>Cpn %</span><input name="coupon_pct" inputmode="decimal"><small class="err" data-for="coupon_pct"></small></label>
+          <label class="f"><span>Freq</span>
+            <select name="frequency">
+              <option value="1">Annual</option>
+              <option value="2">Semi-annual</option>
+              <option value="4">Quarterly</option>
+              <option value="12">Monthly</option>
+            </select><small class="err" data-for="frequency"></small></label>
+          <label class="f"><span>Issue</span><input type="date" name="issue_date"><small class="err" data-for="issue_date"></small></label>
+          <label class="f"><span>Maturity</span><input type="date" name="maturity_date"><small class="err" data-for="maturity_date"></small></label>
+          <label class="f"><span>Day count</span>
+            <select name="day_count">
+              <option value="30_360_bond_basis">30/360 BB</option>
+              <option value="30_360_us">30/360 US</option>
+              <option value="30e_360">30E/360</option>
+              <option value="act_act_icma">ACT/ACT ICMA</option>
+              <option value="act_act_isda">ACT/ACT ISDA</option>
+              <option value="act_365f">ACT/365F</option>
+              <option value="act_360">ACT/360</option>
+            </select><small class="err" data-for="day_count"></small></label>
+          <label class="f"><span>Settle</span><input type="date" name="settlement_date"><small class="err" data-for="settlement_date"></small></label>
+          <label class="f"><span>Face ₹</span><input name="face" inputmode="numeric"><small class="err" data-for="face"></small></label>
+        </div>
+
+        <div class="grid more" id="terms-more" hidden>
+          <label class="f"><span>Holiday roll</span>
+            <select name="business_day_convention">
+              <option value="following">Following</option>
+              <option value="modified_following">Mod. following</option>
+              <option value="preceding">Preceding</option>
+              <option value="modified_preceding">Mod. preceding</option>
+              <option value="unadjusted">None</option>
+            </select></label>
+          <label class="f"><span>Coupon</span>
+            <select name="coupon_basis">
+              <option value="fixed">Fixed per period</option>
+              <option value="accrual">Actual days</option>
+            </select></label>
+          <label class="f"><span>Ex-cpn days</span><input name="ex_coupon_days" inputmode="numeric"><small class="err" data-for="ex_coupon_days"></small></label>
+          <label class="f"><span>Redemption</span><input name="redemption" inputmode="decimal"><small class="err" data-for="redemption"></small></label>
+          <label class="f"><span>First cpn</span><input type="date" name="first_coupon_date"><small class="err" data-for="first_coupon_date"></small></label>
+          <label class="f check"><input type="checkbox" name="end_of_month" checked><span>EOM rule</span></label>
+          <label class="f wide"><span>Holidays (YYYY-MM-DD, space separated)</span><input name="holidays" placeholder="2027-01-26 2027-03-22"><small class="err" data-for="holidays"></small></label>
+        </div>
+
+        <div class="curve" id="curve-box" hidden>
+          <div class="curve-head">
+            <label class="inline"><input type="checkbox" name="use_curve"> Use curve</label>
+            <label class="inline">Input
+              <select name="curve_type">
+                <option value="par">Par yields (S/A)</option>
+                <option value="zero">Zero rates (cont.)</option>
+              </select></label>
+            <label class="inline">Interp
+              <select name="curve_interp">
+                <option value="linear_zero">Linear zero</option>
+                <option value="log_linear_df">Flat fwd</option>
+              </select></label>
+          </div>
+          <div class="points" id="curve-points"></div>
+          <small class="err" data-for="curve"></small>
+        </div>
+
+        <div class="quotes" role="group" aria-label="Quote: type in any one, the others are solved">
+          <label class="q" data-quote="yield"><span>Yield %</span><input name="q_yield" inputmode="decimal"></label>
+          <label class="q" data-quote="clean_price"><span>Clean price</span><input name="q_clean_price" inputmode="decimal"></label>
+          <label class="q" data-quote="z_spread"><span>Z-spread bp</span><input name="q_z_spread" inputmode="decimal" placeholder="needs curve"></label>
+          <small class="err" data-for="quote"></small>
+        </div>
+      </form>
+
+      <div class="out" id="bond-out">
+        <p class="alert" id="bond-alert" hidden></p>
+
+        <div class="nums">
+          <dl id="nums-left"></dl>
+          <dl id="nums-right"></dl>
+        </div>
+
+        <figure class="flowchart">
+          <svg id="ladder-svg" role="img" aria-label="Cash flows"></svg>
+          <figcaption id="ladder-cap"></figcaption>
+        </figure>
+
+        <div class="split">
+          <div>
+            <div class="scroll"><table class="t" id="flows"></table></div>
+            <button type="button" class="plain" id="flows-more" hidden></button>
+          </div>
+          <figure class="py">
+            <svg id="py-svg" role="img" aria-label="Clean price against yield"></svg>
+            <figcaption>Price vs yield, ±300 bp. Dashed: duration only.</figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================================================ book -->
+    <section id="tab-book" role="tabpanel" aria-labelledby="t-book" hidden>
+      <div class="pad">
+        <div class="book-in">
+          <textarea id="book-csv" rows="9" wrap="off" spellcheck="false" aria-label="CSV of bonds"
+            placeholder="id,coupon_pct,issue_date,maturity_date,frequency,day_count,settlement_date,quote_type,quote_value"></textarea>
+          <div class="book-side">
+            <button type="button" class="go" id="book-run">Price book</button>
+            <label class="plain file">Open CSV<input type="file" id="book-file" accept=".csv,text/csv"></label>
+            <button type="button" class="plain" id="book-sample">Load 5,000 samples</button>
+            <button type="button" class="plain" id="book-cols" aria-expanded="false" aria-controls="cols">Columns</button>
+          </div>
+        </div>
+        <pre class="cols" id="cols" hidden>id, coupon_pct, issue_date, maturity_date, frequency (1/2/4/12), day_count,
+business_day_convention, coupon_basis (fixed/accrual), ex_coupon_days, redemption, face,
+first_coupon_date, holidays, settlement_date (or trade_date + settlement_days),
+quote_type (yield/clean_price), quote_value          dates YYYY-MM-DD, rates in %</pre>
+        <p class="alert" id="book-alert" hidden></p>
+        <div id="book-out"></div>
+      </div>
+    </section>
+
+    <!-- ================================================================ demand -->
+    <section id="tab-demand" role="tabpanel" aria-labelledby="t-demand" hidden>
+      <div class="pad demand">
+        <form id="demand-form" novalidate>
+          <table class="t edit" id="demand-table">
+            <thead><tr><th>Offer price</th><th>Taken, ₹ cr</th><th></th></tr></thead>
+            <tbody></tbody>
+          </table>
+          <button type="button" class="plain" id="add-offer">+ row</button>
+          <small class="err" data-for="observations"></small>
+          <label class="f target"><span>Size to place, ₹ cr</span><input name="target_amount" inputmode="decimal" value="900"><small class="err" data-for="target_amount"></small></label>
+          <p class="note">Rows are made-up example tranches. Yield is on the bond in Price.</p>
+        </form>
+        <div>
+          <p class="alert" id="demand-alert" hidden></p>
+          <p class="answer" id="demand-answer"></p>
+          <dl class="kv" id="nums-demand"></dl>
+          <svg id="demand-svg" role="img" aria-label="Amount taken against offer price"></svg>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot">Shresth Jaiswal, VIT × Yubi assignment, Dec 2026. Prices per 100 face, float64. <a href="/api/health">health</a></footer>
+  <div class="tip" id="tip" hidden></div>
+</body>
+</html>

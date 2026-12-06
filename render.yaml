@@ -1,0 +1,14 @@
+# Render blueprint: New > Blueprint > pick this repo. Free plan works; it
+# sleeps when idle, so the first request after a pause takes a few seconds.
+services:
+  - type: web
+    name: bondcalc
+    runtime: docker
+    plan: free
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: BATCH_CONCURRENCY
+        value: "1"
+      - key: MAX_BATCH_ROWS
+        value: "50000"

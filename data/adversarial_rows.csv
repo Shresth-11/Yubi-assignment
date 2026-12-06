@@ -1,0 +1,11 @@
+id,coupon_pct,issue_date,maturity_date,frequency,day_count,business_day_convention,coupon_basis,ex_coupon_days,redemption,face,first_coupon_date,settlement_date,quote_type,quote_value
+BAD-DATE,7,2025-01-01,2031-02-30,2,30_360_us,following,fixed,0,100,100,,2026-12-04,yield,7
+NEG-PRICE,7,2025-01-01,2031-01-01,2,30_360_us,following,fixed,0,100,100,,2026-12-04,clean_price,-4
+MATURED,7,2015-01-01,2020-01-01,2,30_360_us,following,fixed,0,100,100,,2026-12-04,yield,7
+UNKNOWN-DC,7,2025-01-01,2031-01-01,2,ACT/366,following,fixed,0,100,100,,2026-12-04,yield,7
+ABSURD-PRICE,7,2025-01-01,2031-01-01,2,30_360_us,following,fixed,0,100,100,,2026-12-04,clean_price,1000000000.0
+NO-QUOTE-TYPE,7,2025-01-01,2031-01-01,2,30_360_us,following,fixed,0,100,100,,2026-12-04,,7
+YIELD-MINUS-250,7,2025-01-01,2031-01-01,2,30_360_us,following,fixed,0,100,100,,2026-12-04,yield,-250
+FREQ-3,7,2025-01-01,2031-01-01,3,30_360_us,following,fixed,0,100,100,,2026-12-04,yield,7
+OFF-CYCLE-FIRST,7,2025-01-01,2031-01-01,2,30_360_us,following,fixed,0,100,100,2025-05-03,2026-12-04,yield,7
+OK-CONTROL,7,2025-01-01,2031-01-01,2,30_360_us,following,fixed,0,100,100,,2026-12-04,yield,7
