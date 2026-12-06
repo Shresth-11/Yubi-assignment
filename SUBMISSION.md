@@ -1,10 +1,10 @@
 # Problem 1: High-Precision Bond Pricing Engine
 
-**Candidate Name:** Shresth Jaiswal
-**Institution & Roll Identifier:** VIT Bhopal University | 23BSA10090
-**GitHub Repository Link:** https://github.com/Shresth-11/Yubi-assignment.git
-**Live Deployment Link:** https://bondcalc-vzdf.onrender.com
-**Target Commit Hash:** `<fill in after final push>`
+- **Candidate Name:** Shresth Jaiswal
+- **Institution & Roll Identifier:** VIT Bhopal University | 23BSA10090
+- **GitHub Repository Link:** https://github.com/Shresth-11/Yubi-assignment.git
+- **Live Deployment Link:** https://bondcalc-vzdf.onrender.com
+- **Target Commit Hash:** `ae1a06629a4b87a0b5f45d7e7c345cc210240995` *(frozen code & report SHA; this final commit adds only this reference)*
 
 ## 1. Problem Definition
 
