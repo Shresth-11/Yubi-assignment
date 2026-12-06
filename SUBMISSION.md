@@ -2,7 +2,8 @@
 
 **Candidate Name:** Shresth Jaiswal
 **Institution & Roll Identifier:** VIT Bhopal University | 23BSA10090
-**GitHub Repository Link:** https://github.com/Shresth-11/yubi-challenge-bond-pricing
+**GitHub Repository Link:** https://github.com/Shresth-11/Yubi-assignment.git
+**Live Deployment Link:** https://bondcalc-vzdf.onrender.com
 **Target Commit Hash:** `<fill in after final push>`
 
 ## 1. Problem definition
